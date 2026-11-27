@@ -1,0 +1,11 @@
+# Build outputs (rebuild with build.ps1)
+*.exe
+*.pdb
+*.dll
+
+# Template library is created per PC by hmi_comfort_make_template
+Templates/
+
+# Local scratch
+*.log
+*.tmp
