@@ -24,6 +24,8 @@ Last updated: 2026-11-26.
 | `probes\*.cs` | Throwaway experiments (not part of the server); `ProbeComfortTag.cs` dumps Comfort tag attributes; `ProbeComfortScreen.cs` = Comfort screen trial loop (export WithDefaults / import / delete / walk) |
 | `TiaTest.cs`, `AddPlc.cs` | First experiments (not part of the server) |
 
+**GitHub:** https://github.com/FARRAG2004/tia-portal-mcp (public, MIT, branch main; commits use the GitHub noreply email; exe files and Templates/ are git-ignored). Git + GitHub CLI installed via winget (`C:\Program Files\Git\cmd\git.exe`, `C:\Program Files\GitHub CLI\gh.exe`).
+
 Registered in `D:\Cloude ai\.mcp.json` as `tia-portal` (it loads automatically in any session opened on `D:\Cloude ai`).
 Testing without a session: `scratchpad\mcp-call.ps1`-style harness: pipe JSON lines into TiaMcp.exe.
 
