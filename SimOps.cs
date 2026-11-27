@@ -222,13 +222,13 @@ static class Sim
     public static string Read(string name, string tagList)
     {
         IInstance inst = Get(name);
-        Tags(inst);
+        STagInfo[] all = Tags(inst);
         var sb = new StringBuilder();
         foreach (string raw in tagList.Split(','))
         {
             string tag = raw.Trim();
             if (tag.Length == 0) continue;
-            try { sb.AppendLine(tag + " = " + Format(inst.Read(tag))); }
+            try { sb.AppendLine(tag + " = " + Format(inst.Read(Resolve(all, tag)))); }
             catch (Exception e) { sb.AppendLine(tag + " : ERROR " + e.Message); }
         }
         return sb.ToString();
@@ -323,7 +323,7 @@ static class Sim
                         foreach (var kv in exp)
                         {
                             string val;
-                            try { val = Format(inst.Read(kv.Key)); } catch (Exception e) { val = "ERROR " + e.Message; }
+                            try { val = Format(inst.Read(Resolve(tags, kv.Key))); } catch (Exception e) { val = "ERROR " + e.Message; }
                             bool hold = Check(val, Convert.ToString(kv.Value, CultureInfo.InvariantCulture));
                             all &= hold;
                             actual.Add(kv.Key + "=" + val + (hold ? "" : " (want " + Convert.ToString(kv.Value, CultureInfo.InvariantCulture) + ")"));
@@ -417,8 +417,19 @@ static class Sim
         return op == "!=" ? !eq : eq;
     }
 
+    // PLCSIM lists tags whose names contain spaces/special characters in quotes ("in 1"); accept both forms.
+    static string Resolve(STagInfo[] tags, string tag)
+    {
+        tag = tag.Trim();
+        foreach (string cand in new[] { tag, "\"" + tag.Trim('"') + "\"", tag.Trim('"') })
+            foreach (STagInfo t in tags)
+                if (string.Equals(t.Name, cand, StringComparison.OrdinalIgnoreCase)) return t.Name;
+        return tag;
+    }
+
     static string WriteOne(IInstance inst, STagInfo[] tags, string tag, string value)
     {
+        tag = Resolve(tags, tag);
         STagInfo info = tags.FirstOrDefault(t => string.Equals(t.Name, tag, StringComparison.OrdinalIgnoreCase));
         if (info.Name == null) throw new Exception("Tag '" + tag + "' not found in the simulated PLC (use sim_list_tags).");
         tag = info.Name;

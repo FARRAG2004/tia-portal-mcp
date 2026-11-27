@@ -84,6 +84,29 @@ static partial class Tia
                 dcl = d;
                 if (string.IsNullOrEmpty(res)) res = rs;
             }
+            // Hand-written text may give titles/comments as plain strings; SD wants resource ids (MLC_x) plus an
+            // .s7res file. Convert them and build the .s7res when none was passed.
+            if (string.IsNullOrEmpty(res))
+            {
+                var texts = new List<KeyValuePair<string, string>>();
+                dcl = System.Text.RegularExpressions.Regex.Replace(dcl,
+                    "(S7_NetworkTitle|S7_NetworkComment|S7_BlockTitle|S7_BlockComment)(\\s*:=\\s*)\"([^\"]*)\"",
+                    m =>
+                    {
+                        if (m.Groups[3].Value.StartsWith("MLC_")) return m.Value;
+                        string id = "MLC_t" + texts.Count;
+                        texts.Add(new KeyValuePair<string, string>(id, m.Groups[3].Value));
+                        return m.Groups[1].Value + m.Groups[2].Value + "\"" + id + "\"";
+                    });
+                if (texts.Count > 0)
+                {
+                    var rb = new StringBuilder("MultiLingualTexts:\n");
+                    foreach (var t in texts)
+                        // YAML: quote the text (titles often contain ':' which breaks a plain scalar).
+                        rb.Append("  - id: " + t.Key + "\n    en-US: \"" + t.Value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ") + "\"\n");
+                    res = rb.ToString();
+                }
+            }
             File.WriteAllText(Path.Combine(dir, name + ".s7dcl"), dcl, new UTF8Encoding(false));
             if (!string.IsNullOrEmpty(res)) File.WriteAllText(Path.Combine(dir, name + ".s7res"), res, new UTF8Encoding(false));
             bool isType = (kind ?? "").ToLowerInvariant() == "type" || (kind ?? "").ToLowerInvariant() == "udt" ||
