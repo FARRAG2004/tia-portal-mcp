@@ -8,7 +8,7 @@ download to a virtual PLC and test the result, all from a chat.
 > سيرفر MCP بيخلّي الذكاء الاصطناعي يتحكم في TIA Portal V21 و PLCSIM Advanced: يعمل المشروع، الـ Hardware، برامج SCL و LAD،
 > شاشات WinCC Unified و Comfort، ويجرب كل ده على PLC افتراضي.
 
-## What it can do (69 tools)
+## What it can do (78 tools)
 
 | Area | Tools |
 |---|---|
@@ -16,8 +16,13 @@ download to a virtual PLC and test the result, all from a chat.
 | Hardware | catalog search, add devices, plug modules, IP / subnets, PROFINET IO, CPU attributes |
 | PLC software | SCL import (FB/FC/OB/DB/UDT), **LAD generator** (`tia_build_lad`), XML import/export, compile, groups, tags |
 | LAD generator | NO/NC contacts, AND/OR branches, NOT, P/N edges, coils, set/reset, SR/RS, TON/TOF/TP/TONR, CTU/CTD/CTUD, R_TRIG/F_TRIG, compare, math, move, **FB/FC calls** |
-| PLCSIM Advanced | create / run / stop virtual PLCs, read & write tags, download (PLCSIM only), go online / offline |
-| WinCC Unified | screens, ~20 item types, tag binding, colour / visibility / enable dynamics, buttons, navigation, **alarms**, **trends** |
+| Text formats | **SIMATIC SD** (`tia_sd`): blocks and UDTs as readable V21 text (LAD rungs, **FBD**, SCL, DB) for export and import, so LAD/FBD blocks can be written as plain text (syntax guide in the tool description); block attributes (`tia_block_attribute`) |
+| Documentation | `tia_project_report`: one markdown file with hardware + order numbers, IP table, I/O lists, block list with "used by", UDT sources, watch tables, unused objects, HMI overview ([example](examples/project-report-AI-TEST.md)); `sim_test` reports ([example](examples/test-report-motor1.md)) |
+| Commissioning | watch tables (`tia_watch_table`: create from a tag list, list, export, delete) |
+| Analysis | **cross-references** (`tia_xref`: where a block / tag / UDT is used, per network, read/write; unused objects), PLC data types (`tia_udt`: list / export / import / delete) |
+| PLCSIM Advanced | create / run / stop virtual PLCs, read & write tags (bulk), simulation speed (`sim_scale_factor`), download (PLCSIM only), go online / offline |
+| Automated testing | `sim_test`: scripted steps (write inputs, wait, expect values with `>`/`<`/`==`...) on the running PLCSIM, markdown **PASS/FAIL report** saved to a file |
+| WinCC Unified | screens, ~20 item types, tag binding, colour / visibility / enable dynamics, buttons, navigation, **alarms**, **trends**, **data logs** + logged tags, acquisition cycles, tag limits (`hmi_logging`) |
 | WinCC Comfort | tags, whole-screen generator (button, text, I/O field, circle, bar, rectangle, line, navigation, visibility, enable), **panels with a preset start screen** (template) |
 | Libraries | list, master copies, use library items in the PLC, global libraries |
 

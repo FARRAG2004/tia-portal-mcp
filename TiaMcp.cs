@@ -564,13 +564,107 @@ static class Tools
                     { "instance", Prop("string", "Instance name (optional if only one)") },
                     { "tags", Prop("string", "Comma-separated tag names, e.g. 'Start_PB, Motor1_Run, DB_Motor1.Run'") }
                 }, "tags"),
-            Def("sim_write", "Write a value to a tag of the simulated PLC (e.g. press a simulated push button by writing an input).",
+            Def("sim_write", "Write values to tags of the simulated PLC (e.g. press a simulated push button by writing an input). One tag with tag+value, or several at once with values.",
                 new Dictionary<string, object>
                 {
                     { "instance", Prop("string", "Instance name (optional if only one)") },
                     { "tag", Prop("string", "Tag name") },
-                    { "value", Prop("string", "Value: true/false/1/0 for Bool, numbers for Int/Real") }
-                }, "tag", "value"),
+                    { "value", Prop("string", "Value: true/false/1/0 for Bool, numbers for Int/Real") },
+                    { "values", Prop("string", "Several writes in order: 'Start_PB=1; Setpoint=750.5'") }
+                }),
+            Def("tia_xref", "Cross-references of a PLC block, tag or data type: where it is used and what it uses (network/line, read/write). " +
+                "mode=unused lists every block/tag/type nothing references. Based on the last compile.",
+                new Dictionary<string, object>
+                {
+                    { "plc", Prop("string", PlcHelp) },
+                    { "kind", Prop("string", "block | tag | type (optional: searched in that order)") },
+                    { "name", Prop("string", "Object name, e.g. FB_Motor or Start_PB") },
+                    { "mode", Prop("string", "refs (default) | unused") },
+                    { "max", Prop("integer", "Max output lines, default 300") }
+                }),
+            Def("tia_udt", "PLC data types (UDT): list, export as SCL source, import from SCL source (TYPE \"Name\" STRUCT ... END_STRUCT; END_TYPE), delete.",
+                new Dictionary<string, object>
+                {
+                    { "plc", Prop("string", PlcHelp) },
+                    { "action", Prop("string", "list (default) | export | import | delete") },
+                    { "name", Prop("string", "Type name (export/delete), or source name for import") },
+                    { "source", Prop("string", "import: SCL text with one or more TYPE ... END_TYPE definitions") },
+                    { "group", Prop("string", "import: put new types in this PLC data types group, e.g. 'Line1'") }
+                }),
+            Def("tia_project_report", "Generate project documentation as markdown: hardware (modules, order numbers, firmware), network/IP table, I/O lists (inputs/outputs/markers with comments), " +
+                "program blocks (type, number, language, group, title, used by), UDT sources, watch tables, unused objects, HMI overview. Good for project or thesis documentation.",
+                new Dictionary<string, object>
+                {
+                    { "path", Prop("string", "Save the report to this .md file (otherwise it is returned)") },
+                    { "xref", Prop("boolean", "Include 'used by' and unused-object analysis from cross-references (default true; compile first)") }
+                }),
+            Def("tia_watch_table", "PLC watch tables: list (with entries), export XML, create from an entry list, delete.",
+                new Dictionary<string, object>
+                {
+                    { "plc", Prop("string", PlcHelp) },
+                    { "action", Prop("string", "list (default) | export | create | delete") },
+                    { "name", Prop("string", "Watch table name") },
+                    { "entries", Prop("string", "create: entries separated by ';' -> Tag | Tag:Format | Tag=ModifyValue, e.g. 'Start_PB; Motor_Speed:Float; DB_Motor1.Run; %MW100:Hex; HMI_Start=TRUE'. Replaces an existing table of that name.") }
+                }),
+            Def("tia_sd", "SIMATIC SD text format (V21 documents: .s7dcl code + .s7res texts) for a block or PLC data type. " +
+                "export returns readable text for LAD/FBD/SCL/DB; import creates/overwrites the block or type from that text. Not for GRAPH or blocks with STL networks. " +
+                "Writing LAD/FBD by hand (verified V21): start with `{ S7_Optimized := \"TRUE\"; S7_PreferredLanguage := \"FBD\" }` then FUNCTION_BLOCK \"Name\" VAR ... END_VAR, " +
+                "each network `{ S7_Language := \"FBD\" } NETWORK RUNG ... END_RUNG END_NETWORK`, END_FUNCTION_BLOCK. " +
+                "FBD rung = first operand, then boxes chained left to right: `RUNG \"Start_PB\" A( in2 := NOT \"HMI_Stop\", in3 := #x ) O( in2 := \"HMI_Start\" ) Coil( #Run ) END_RUNG` " +
+                "(A=AND, O=OR, NOT before an operand negates it, several Coil/S_Coil/R_Coil allowed). A box output can't be wired into another box's in2: use a temp bit. " +
+                "Timers/counters: `{ S7_Templates := \"time_type := Time\" } #T1.TON( pt := T#5S, et => #Et )` (ET must be connected; CTU needs `{ S7_Templates := \"value_type := Int\" }` and cv =>). " +
+                "Compare/move: `RUNG { S7_Templates := \"SrcType := Real\" } Gt( in1 := \"Speed\", in2 := 1000.0 ) Coil( #Hi ) END_RUNG`, `Move( in := x, out1 => #y )`. " +
+                "LAD rung: `RUNG wire#powerrail Contact( \"A\" ) I_Contact( \"B\" ) Coil( #Q ) END_RUNG` (I_Contact = NC, S_Coil/R_Coil, GT_Contact; parallel branch = a second RUNG wire#powerrail ... END_RUNG wire#w1 and `wire#w1` placed where it joins). " +
+                "Export an existing block first to see more syntax.",
+                new Dictionary<string, object>
+                {
+                    { "plc", Prop("string", PlcHelp) },
+                    { "action", Prop("string", "export (default) | import") },
+                    { "name", Prop("string", "Block or type name (import: file stem used for the documents)") },
+                    { "kind", Prop("string", "import: block (default) or type") },
+                    { "dcl", Prop("string", "import: the .s7dcl text") },
+                    { "res", Prop("string", "import: the .s7res text (optional)") }
+                }, "name"),
+            Def("tia_block_attribute", "Read all attributes of a PLC block (number, language, title, optimized access, ...), or set one with name + value.",
+                new Dictionary<string, object>
+                {
+                    { "plc", Prop("string", PlcHelp) },
+                    { "block", Prop("string", "Block name") },
+                    { "name", Prop("string", "Attribute name; omit to list all") },
+                    { "value", Prop("string", "New value (enum names like FBD, true/false, numbers); omit to read") }
+                }, "block"),
+            Def("hmi_logging", "WinCC Unified tag logging and tag settings: list, create_log (data log), log_tags (log tags into a data log), acquisition (set acquisition cycle), limits (min/max).",
+                new Dictionary<string, object>
+                {
+                    { "hmi", Prop("string", "HMI device name (optional if only one)") },
+                    { "action", Prop("string", "list (default) | create_log | log_tags | acquisition | limits") },
+                    { "log", Prop("string", "Data log name") },
+                    { "tags", Prop("string", "Comma-separated HMI tag names (acquisition without tags = all PLC tags)") },
+                    { "mode", Prop("string", "log_tags: Cyclic (default) | OnChange | OnDemand") },
+                    { "cycle", Prop("string", "Logging or acquisition cycle, e.g. T100ms, T500ms, T1s (default T1s)") },
+                    { "min", Prop("number", "limits: minimum") },
+                    { "max", Prop("number", "limits: maximum") }
+                }),
+            Def("sim_scale_factor", "Read or set the simulation speed of a PLCSIM Advanced instance (1 = real time, 5 = timers run 5x faster, 0.5 = half speed).",
+                new Dictionary<string, object>
+                {
+                    { "instance", Prop("string", "Instance name (optional if only one)") },
+                    { "factor", Prop("number", "New scale factor; omit to just read it") }
+                }),
+            Def("sim_test", "Run an automated test sequence on the running simulated PLC and return a markdown PASS/FAIL report. " +
+                "Each step writes inputs, waits, then polls expected values until they hold or the step times out.",
+                new Dictionary<string, object>
+                {
+                    { "instance", Prop("string", "Instance name (optional if only one)") },
+                    { "steps", new Dictionary<string, object> {
+                        { "type", "array" },
+                        { "description", "Steps: {\"name\":\"Start motor\", \"write\":{\"Start_PB\":true}, \"wait_ms\":200, \"expect\":{\"Motor1_Run\":true, \"Motor_Speed\":\">1000\"}, \"timeout_ms\":5000}. " +
+                                         "expect values: TRUE/FALSE, a number, or an operator prefix > >= < <= != ==." },
+                        { "items", new Dictionary<string, object> { { "type", "object" } } } } },
+                    { "title", Prop("string", "Report title") },
+                    { "report_path", Prop("string", "Also save the report to this .md file") },
+                    { "scale_factor", Prop("number", "Run the test at this simulation speed, restored afterwards") }
+                }, "steps"),
             Def("tia_export_block", "Export a block. format 'source' gives SCL/DB/STL text (only for SCL, STL and DB blocks), 'xml' gives SimaticML (works for LAD/FBD), 'auto' picks source when possible.",
                 new Dictionary<string, object>
                 {
@@ -731,6 +825,15 @@ static class Tools
             case "sim_list_tags": return SimClient.Call("list_tags", a);
             case "sim_read": return SimClient.Call("read", a);
             case "sim_write": return SimClient.Call("write", a);
+            case "tia_xref": return Tia.Xref(Str(a, "plc"), Str(a, "kind"), Str(a, "name"), Str(a, "mode"), Int(a, "max") ?? 300);
+            case "tia_project_report": return Tia.ProjectReport(Str(a, "path"), Bool(a, "xref", true));
+            case "tia_watch_table": return Tia.WatchTable(Str(a, "plc"), Str(a, "action"), Str(a, "name"), Str(a, "entries"));
+            case "tia_block_attribute": return Tia.BlockAttribute(Str(a, "plc"), Req(a, "block"), Str(a, "name"), Str(a, "value"));
+            case "tia_sd": return Tia.Sd(Str(a, "plc"), Str(a, "action"), Req(a, "name"), Str(a, "kind"), Str(a, "dcl"), Str(a, "res"));
+            case "hmi_logging": return Hmi.Logging(Str(a, "hmi"), Str(a, "action"), Str(a, "log"), Str(a, "tags"), Str(a, "mode"), Str(a, "cycle"), Str(a, "min"), Str(a, "max"));
+            case "tia_udt": return Tia.Udt(Str(a, "plc"), Str(a, "action"), Str(a, "name"), Str(a, "source"), Str(a, "group"));
+            case "sim_scale_factor": return SimClient.Call("scale", a);
+            case "sim_test": return SimClient.Call("test", a);
             case "sim_shutdown": return SimClient.Shutdown();
             case "tia_export_block": return Tia.ExportBlock(Str(a, "plc"), Req(a, "block"), Str(a, "format") ?? "auto");
             case "tia_import_block_xml": return Tia.ImportBlockXml(Str(a, "plc"), Req(a, "xml"));

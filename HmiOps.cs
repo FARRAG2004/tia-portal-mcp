@@ -48,6 +48,8 @@ static partial class Hmi
         }
     }
 
+    public static List<string> Names() { return AllHmis().Select(h => h.Device.Name).ToList(); }
+
     static List<HmiEntry> AllHmis()
     {
         var found = new List<HmiEntry>();

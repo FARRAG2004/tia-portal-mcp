@@ -99,7 +99,14 @@ static class SimHostProgram
             case "set_ip": return Sim.SetIp(Str(a, "instance"), Req(a, "ip"), Str(a, "subnet_mask"));
             case "list_tags": return Sim.ListTags(Str(a, "instance"), Str(a, "filter"), Str(a, "max") == null ? 200 : int.Parse(Str(a, "max")));
             case "read": return Sim.Read(Str(a, "instance"), Req(a, "tags"));
-            case "write": return Sim.Write(Str(a, "instance"), Req(a, "tag"), Req(a, "value"));
+            case "write": return Sim.Write(Str(a, "instance"), Str(a, "tag"), Str(a, "value"), Str(a, "values"));
+            case "scale": return Sim.ScaleFactor(Str(a, "instance"), Str(a, "factor"));
+            case "test":
+            {
+                object steps;
+                a.TryGetValue("steps", out steps);
+                return Sim.Test(Str(a, "instance"), steps, Str(a, "title"), Str(a, "report_path"), Str(a, "scale_factor"));
+            }
             case "shutdown": return Sim.ShutdownAll();
         }
         throw new Exception("Unknown op: " + op);

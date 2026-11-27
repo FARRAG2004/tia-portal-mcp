@@ -234,10 +234,191 @@ static class Sim
         return sb.ToString();
     }
 
-    public static string Write(string name, string tag, string value)
+    // tag + value for one tag, or values = "Tag1=1; Tag2=12.5" for several (written in that order).
+    public static string Write(string name, string tag, string value, string values)
     {
         IInstance inst = Get(name);
         STagInfo[] tags = Tags(inst);
+        if (values == null)
+        {
+            if (tag == null || value == null) throw new Exception("Pass tag + value, or values = 'Tag1=1; Tag2=2'.");
+            return WriteOne(inst, tags, tag, value);
+        }
+        var sb = new StringBuilder();
+        foreach (var kv in ParsePairs(values))
+        {
+            try { sb.AppendLine(WriteOne(inst, tags, kv.Key, kv.Value)); }
+            catch (Exception e) { sb.AppendLine(kv.Key + " : ERROR " + e.Message); }
+        }
+        return sb.ToString();
+    }
+
+    static List<KeyValuePair<string, string>> ParsePairs(string s)
+    {
+        var list = new List<KeyValuePair<string, string>>();
+        foreach (string part in s.Split(';', '\n'))
+        {
+            string p = part.Trim();
+            if (p.Length == 0) continue;
+            int eq = p.IndexOf('=');
+            if (eq <= 0) throw new Exception("Bad pair '" + p + "', expected Tag=Value.");
+            list.Add(new KeyValuePair<string, string>(p.Substring(0, eq).Trim(), p.Substring(eq + 1).Trim()));
+        }
+        return list;
+    }
+
+    // Simulation speed: 1.0 = real time, 2.0 = timers run twice as fast, 0.5 = half speed.
+    public static string ScaleFactor(string name, string factor)
+    {
+        IInstance inst = Get(name);
+        if (factor != null) inst.ScaleFactor = double.Parse(factor, CultureInfo.InvariantCulture);
+        return inst.Name + " scale factor = " + inst.ScaleFactor.ToString(CultureInfo.InvariantCulture);
+    }
+
+    // ---------- Automated test runner ----------
+    // steps: array (or JSON text of an array) of
+    //   { "name": "...", "write": {"Tag": value, ...}, "wait_ms": 0, "expect": {"Tag": "TRUE" | 1500 | ">1000" | "<=5" | "!=0"}, "timeout_ms": 3000 }
+    // Each step writes its values, waits wait_ms, then polls the expectations every 50 ms until all hold or
+    // timeout_ms runs out. Returns a markdown report; report_path also saves it to a file.
+    public static string Test(string name, object stepsArg, string title, string reportPath, string scale)
+    {
+        IInstance inst = Get(name);
+        STagInfo[] tags = Tags(inst);
+        if (inst.OperatingState != EOperatingState.Run)
+            throw new Exception("The simulated PLC is " + inst.OperatingState + ", not Run. Download and start it first.");
+        object[] steps = AsArray(stepsArg);
+        double prevScale = inst.ScaleFactor;
+        if (scale != null) inst.ScaleFactor = double.Parse(scale, CultureInfo.InvariantCulture);
+        var rows = new StringBuilder();
+        int passed = 0, failed = 0;
+        var total = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            for (int i = 0; i < steps.Length; i++)
+            {
+                var st = steps[i] as Dictionary<string, object>;
+                if (st == null) throw new Exception("Step " + (i + 1) + " is not an object.");
+                string stepName = Get(st, "name") ?? ("Step " + (i + 1));
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var notes = new List<string>();
+                var w = st.ContainsKey("write") ? st["write"] as Dictionary<string, object> : null;
+                if (w != null)
+                    foreach (var kv in w)
+                    {
+                        try { WriteOne(inst, tags, kv.Key, Convert.ToString(kv.Value, CultureInfo.InvariantCulture)); }
+                        catch (Exception e) { notes.Add("write " + kv.Key + ": " + e.Message); }
+                    }
+                int waitMs = Int(st, "wait_ms", 0), timeoutMs = Int(st, "timeout_ms", 3000);
+                if (waitMs > 0) System.Threading.Thread.Sleep(waitMs);
+                var exp = st.ContainsKey("expect") ? st["expect"] as Dictionary<string, object> : null;
+                bool ok = notes.Count == 0;
+                var actual = new List<string>();
+                if (exp != null && exp.Count > 0)
+                {
+                    var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+                    while (true)
+                    {
+                        actual.Clear();
+                        bool all = true;
+                        foreach (var kv in exp)
+                        {
+                            string val;
+                            try { val = Format(inst.Read(kv.Key)); } catch (Exception e) { val = "ERROR " + e.Message; }
+                            bool hold = Check(val, Convert.ToString(kv.Value, CultureInfo.InvariantCulture));
+                            all &= hold;
+                            actual.Add(kv.Key + "=" + val + (hold ? "" : " (want " + Convert.ToString(kv.Value, CultureInfo.InvariantCulture) + ")"));
+                        }
+                        if (all || DateTime.UtcNow >= deadline) { ok &= all; break; }
+                        System.Threading.Thread.Sleep(50);
+                    }
+                }
+                if (ok) passed++; else failed++;
+                rows.AppendLine("| " + (i + 1) + " | " + Esc(stepName) + " | " + (w == null ? "" : Esc(string.Join(", ", w.Select(kv => kv.Key + "=" + Convert.ToString(kv.Value, CultureInfo.InvariantCulture))))) +
+                                " | " + Esc(string.Join(", ", actual.Concat(notes))) + " | " + sw.ElapsedMilliseconds + " | " + (ok ? "PASS" : "**FAIL**") + " |");
+            }
+        }
+        finally
+        {
+            if (scale != null) try { inst.ScaleFactor = prevScale; } catch { }
+        }
+        var sb = new StringBuilder();
+        sb.AppendLine("# " + (title ?? "PLCSIM test report"));
+        sb.AppendLine();
+        sb.AppendLine("- PLC: " + inst.Name + " (" + inst.CPUType + ", " + Ips(inst) + ")");
+        sb.AppendLine("- Date: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+        sb.AppendLine("- Scale factor: " + (scale ?? prevScale.ToString(CultureInfo.InvariantCulture)));
+        sb.AppendLine("- Result: **" + (failed == 0 ? "PASS" : "FAIL") + "** (" + passed + " passed, " + failed + " failed, " + total.ElapsedMilliseconds + " ms)");
+        sb.AppendLine();
+        sb.AppendLine("| # | Step | Inputs written | Checked values | ms | Result |");
+        sb.AppendLine("|---|---|---|---|---|---|");
+        sb.Append(rows);
+        string report = sb.ToString();
+        if (reportPath != null)
+        {
+            System.IO.File.WriteAllText(reportPath, report, new UTF8Encoding(false));
+            report += "\nSaved to " + reportPath;
+        }
+        return report;
+    }
+
+    static object[] AsArray(object o)
+    {
+        if (o == null) throw new Exception("Missing required argument: steps");
+        if (o is string) o = new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject((string)o);
+        var arr = o as object[];
+        if (arr != null) return arr;
+        var list = o as System.Collections.IEnumerable;
+        if (list != null && !(o is Dictionary<string, object>)) return list.Cast<object>().ToArray();
+        throw new Exception("steps must be an array of step objects.");
+    }
+
+    static string Get(Dictionary<string, object> d, string k)
+    {
+        object v;
+        return d.TryGetValue(k, out v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : null;
+    }
+
+    static int Int(Dictionary<string, object> d, string k, int def)
+    {
+        string s = Get(d, k);
+        return s == null ? def : (int)double.Parse(s, CultureInfo.InvariantCulture);
+    }
+
+    static string Esc(string s) { return (s ?? "").Replace("|", "/"); }
+
+    // expected: "TRUE"/"FALSE", a number (equal, 0.001 tolerance), or an operator prefix > >= < <= != ==.
+    static bool Check(string actual, string expected)
+    {
+        if (actual.StartsWith("ERROR")) return false;
+        string e = (expected ?? "").Trim();
+        string op = "==";
+        foreach (string o in new[] { ">=", "<=", "!=", "==", ">", "<" })
+            if (e.StartsWith(o)) { op = o; e = e.Substring(o.Length).Trim(); break; }
+        string a = actual.Trim();
+        if (e.Equals("true", StringComparison.OrdinalIgnoreCase)) e = "1";
+        if (e.Equals("false", StringComparison.OrdinalIgnoreCase)) e = "0";
+        if (a == "TRUE") a = "1";
+        if (a == "FALSE") a = "0";
+        double x, y;
+        var ci = CultureInfo.InvariantCulture;
+        if (double.TryParse(a, NumberStyles.Float, ci, out x) && double.TryParse(e, NumberStyles.Float, ci, out y))
+        {
+            switch (op)
+            {
+                case ">": return x > y;
+                case ">=": return x >= y - 1e-3;
+                case "<": return x < y;
+                case "<=": return x <= y + 1e-3;
+                case "!=": return Math.Abs(x - y) > 1e-3;
+                default: return Math.Abs(x - y) <= 1e-3;
+            }
+        }
+        bool eq = string.Equals(a, e, StringComparison.OrdinalIgnoreCase);
+        return op == "!=" ? !eq : eq;
+    }
+
+    static string WriteOne(IInstance inst, STagInfo[] tags, string tag, string value)
+    {
         STagInfo info = tags.FirstOrDefault(t => string.Equals(t.Name, tag, StringComparison.OrdinalIgnoreCase));
         if (info.Name == null) throw new Exception("Tag '" + tag + "' not found in the simulated PLC (use sim_list_tags).");
         tag = info.Name;
