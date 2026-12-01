@@ -514,6 +514,13 @@ static partial class Hmi
 
     public static string SetProperties(string hmiName, string screenName, string itemName, Dictionary<string, object> properties, double? min, double? max)
     {
+        return SetProperties(hmiName, screenName, itemName, properties, min, max, null);
+    }
+
+    // scripts: {"Left": "return 28 + Tags('Pos').Read() * 7.2;"} -> ScriptDynamization on that property,
+    // triggered by the tags it reads (AutomaticTags). An existing dynamization on the property is replaced.
+    public static string SetProperties(string hmiName, string screenName, string itemName, Dictionary<string, object> properties, double? min, double? max, Dictionary<string, object> scripts)
+    {
         HmiSoftware hmi = RequireUnified(Find(hmiName));
         HmiScreen screen = FindScreen(hmi, screenName);
         object item = screen.ScreenItems.Find(itemName);
@@ -522,6 +529,25 @@ static partial class Hmi
         if (min.HasValue || max.HasValue) { SetRange(item, min, max); done.Add("range " + min + ".." + max); }
         if (properties != null)
             foreach (var kv in properties) { SetPath(item, kv.Key, kv.Value); done.Add(kv.Key + "=" + kv.Value); }
+        if (scripts != null && scripts.Count > 0)
+        {
+            DynamizationBaseComposition dyns = Prop(item, "Dynamizations") as DynamizationBaseComposition;
+            foreach (var kv in scripts)
+            {
+                if (item.GetType().GetProperty(kv.Key) == null) throw new Exception(item.GetType().Name + " has no property " + kv.Key + ".");
+                foreach (object old in dyns.Cast<object>().ToList())
+                {
+                    PropertyInfo pn = old.GetType().GetProperty("PropertyName");
+                    if (pn != null && string.Equals(Convert.ToString(pn.GetValue(old, null)), kv.Key, StringComparison.OrdinalIgnoreCase))
+                        old.GetType().GetMethod("Delete").Invoke(old, null);
+                }
+                var sd = dyns.Create<Siemens.Engineering.HmiUnified.UI.Dynamization.Script.ScriptDynamization>(kv.Key);
+                sd.ScriptCode = Convert.ToString(kv.Value, CultureInfo.InvariantCulture);
+                PropertyInfo tp = sd.Trigger.GetType().GetProperty("Type");
+                tp.SetValue(sd.Trigger, Enum.Parse(tp.PropertyType, "AutomaticTags"), null);
+                done.Add(kv.Key + " <- script");
+            }
+        }
         return "Updated " + screenName + "/" + itemName + ": " + string.Join("; ", done) + ". Not saved yet.";
     }
 

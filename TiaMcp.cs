@@ -368,7 +368,8 @@ static class Tools
                     { "item", Prop("string", "Item name") },
                     { "min", Prop("number", "Scale minimum") },
                     { "max", Prop("number", "Scale maximum") },
-                    { "properties", new Dictionary<string, object> { { "type", "object" }, { "description", "Properties to set" } } }
+                    { "properties", new Dictionary<string, object> { { "type", "object" }, { "description", "Properties to set" } } },
+                    { "scripts", new Dictionary<string, object> { { "type", "object" }, { "description", "Script dynamizations by property: JavaScript returning the value, re-run when the tags it reads change, e.g. {\"Left\":\"return 28 + Tags('Pos').Read() * 7.2;\"} makes an item move with a tag. Replaces an existing dynamization on that property." } } }
                 }, "screen", "item"),
             Def("hmi_delete", "WinCC Unified: delete a screen, a screen item ('Screen/Item') or an HMI tag. Confirm with the user first.",
                 new Dictionary<string, object>
@@ -787,7 +788,9 @@ static class Tools
             case "hmi_set_properties":
                 object sprops;
                 a.TryGetValue("properties", out sprops);
-                return Hmi.SetProperties(Str(a, "hmi"), Req(a, "screen"), Req(a, "item"), sprops as Dictionary<string, object>, Num(a, "min"), Num(a, "max"));
+                object sscripts;
+                a.TryGetValue("scripts", out sscripts);
+                return Hmi.SetProperties(Str(a, "hmi"), Req(a, "screen"), Req(a, "item"), sprops as Dictionary<string, object>, Num(a, "min"), Num(a, "max"), sscripts as Dictionary<string, object>);
             case "hmi_delete": return Hmi.Delete(Str(a, "hmi"), Req(a, "kind"), Req(a, "name"));
             case "hmi_compile": return Hmi.Compile(Str(a, "hmi"));
             case "hmi_comfort_import_screen": return Hmi.ComfortImportScreenXml(Str(a, "hmi"), Req(a, "xml"));
