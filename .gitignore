@@ -9,3 +9,6 @@ Templates/
 # Local scratch
 *.log
 *.tmp
+
+# Audit log of tool calls (per PC)
+audit/

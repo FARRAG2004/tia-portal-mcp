@@ -174,10 +174,29 @@ static class Tools
 
     const string PlcHelp = "PLC name (PLC software or device name). Optional when the project has exactly one PLC.";
 
+    // Every tool that can change something gets a dry_run parameter.
+    static List<object> WithDryRun(List<object> defs)
+    {
+        foreach (Dictionary<string, object> d in defs)
+        {
+            if (Audit.PureReadTools.Contains((string)d["name"])) continue;
+            var props = (Dictionary<string, object>)((Dictionary<string, object>)d["inputSchema"])["properties"];
+            props["dry_run"] = Prop("boolean", "true: check the target and show what would run, change nothing (logged in the audit log)");
+        }
+        return defs;
+    }
+
     public static List<object> Definitions()
     {
-        return new List<object>
+        return WithDryRun(new List<object>
         {
+            Def("tia_audit_log", "Show the audit log: every tool call that changed something (and every dry run), with time, arguments, project and result. Stored as audit\\audit-yyyy-MM.jsonl next to TiaMcp.exe.",
+                new Dictionary<string, object>
+                {
+                    { "count", Prop("integer", "How many entries, newest last (default 30)") },
+                    { "tool", Prop("string", "Only this tool") },
+                    { "include_dry_runs", Prop("boolean", "Include dry runs (default true)") }
+                }),
             Def("tia_status", "Show running TIA Portal processes, which one is attached, and the open project.", null),
             Def("tia_attach", "Attach to a specific running TIA Portal process (by PID from tia_status). Without process_id attaches to the first one.",
                 new Dictionary<string, object> { { "process_id", Prop("integer", "TIA Portal process id") } }),
@@ -708,7 +727,7 @@ static class Tools
                     { "data_type", Prop("string", "Data type, e.g. Bool, Int, Real") },
                     { "address", Prop("string", "Address, e.g. %I0.0, %Q0.0, %MW10") }
                 }, "name", "data_type", "address"),
-        };
+        });
     }
 
     // Tools that only read (or only touch PLCSIM) never trigger the automatic safety backup.
@@ -722,6 +741,7 @@ static class Tools
 
     public static Dictionary<string, object> Call(string name, Dictionary<string, object> a)
     {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         for (int attempt = 0; ; attempt++)
         {
             try
@@ -730,15 +750,25 @@ static class Tools
                 bool readOnly = ReadOnlyTools.Contains(name) || name.StartsWith("sim_") ||
                                 ((name == "tia_project_attribute" || name == "tia_cpu_attribute") && !a.ContainsKey("value")) ||
                                 (name == "tia_plc_security" && (Str(a, "action") ?? "get") == "get");
+                bool readCall = Audit.IsReadCall(name, a);
+                if (!readCall && Bool(a, "dry_run", false))
+                {
+                    string preview = Audit.DryRun(name, a, !readOnly);
+                    Audit.Write(name, a, true, true, preview, watch.ElapsedMilliseconds);
+                    return Result(preview, false);
+                }
                 if (!readOnly) backupNote = Tia.AutoBackupOnce();
                 string text = Dispatch(name, a);
-                return Result(backupNote != null ? backupNote + "\n" + text : text, false);
+                if (backupNote != null) text = backupNote + "\n" + text;
+                if (!readCall) Audit.Write(name, a, false, true, text, watch.ElapsedMilliseconds);
+                return Result(text, false);
             }
             catch (Exception e)
             {
                 bool stale = e.GetType().Name.Contains("Disposed") || Describe(e).IndexOf("disposed", StringComparison.OrdinalIgnoreCase) >= 0;
                 if (stale && attempt == 0) { Tia.Detach(); continue; } // TIA was restarted: re-attach once
                 Server.Log(e.ToString());
+                if (!Audit.IsReadCall(name, a)) Audit.Write(name, a, false, false, "ERROR: " + Describe(e), watch.ElapsedMilliseconds);
                 return Result("ERROR: " + Describe(e), true);
             }
         }
@@ -749,6 +779,7 @@ static class Tools
         switch (name)
         {
             case "tia_status": return Tia.Status();
+            case "tia_audit_log": return Audit.Read(Int(a, "count") ?? 30, Str(a, "tool"), Bool(a, "include_dry_runs", true));
             case "tia_attach": return Tia.Attach(Int(a, "process_id"));
             case "tia_open_project": return Tia.OpenProject(Req(a, "path"));
             case "tia_save_project": return Tia.SaveProject();
