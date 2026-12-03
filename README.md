@@ -8,7 +8,7 @@ download to a virtual PLC and test the result, all from a chat.
 > سيرفر MCP بيخلّي الذكاء الاصطناعي يتحكم في TIA Portal V21 و PLCSIM Advanced: يعمل المشروع، الـ Hardware، برامج SCL و LAD،
 > شاشات WinCC Unified و Comfort، ويجرب كل ده على PLC افتراضي.
 
-## What it can do (80 tools)
+## What it can do (81 tools)
 
 | Area | Tools |
 |---|---|
@@ -32,6 +32,8 @@ the verified SimaticML formats and the many pitfalls ("gotchas") found along the
 `tia_plc_security` reads a PLC's protection settings and, on explicit confirmation, removes confidential-data protection or sets the access level (test / PLCSIM projects only).
 
 Every tool that changes something accepts `dry_run=true` (check and preview, change nothing), and every change is written to an audit log (`audit\audit-yyyy-MM.jsonl`), readable with `tia_audit_log`.
+
+`tia_network` lists, reads, replaces, inserts or deletes a single network of a LAD/FBD block (SIMATIC SD text) and keeps the rest of the block as it is.
 
 ## Safety
 

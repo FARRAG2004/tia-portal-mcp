@@ -318,6 +318,17 @@ static class Tools
                     { "level", Prop("string", "For set_access_level, e.g. FullAccess") },
                     { "confirm", Prop("boolean", "Must be true for any change, after the user agreed") }
                 }),
+            Def("tia_network", "Read or edit single networks of a LAD/FBD block (via SIMATIC SD; the other networks are kept). action list (default): networks with number, language, title. read: one network (index) or all, as SD text with plain titles. replace: network index gets text. insert: text goes after network index (0 = first). delete: removes network index. text = SD network body (RUNG ... END_RUNG lines, see tia_sd for the syntax) or a full '{ S7_Language := \"LAD\"; S7_NetworkTitle := \"..\" } NETWORK ... END_NETWORK'. A body-only replace keeps the old title and language. Compile afterwards.",
+                new Dictionary<string, object>
+                {
+                    { "plc", Prop("string", PlcHelp) },
+                    { "block", Prop("string", "Block name") },
+                    { "action", Prop("string", "list (default) | read | replace | insert | delete") },
+                    { "index", Prop("integer", "Network number (1-based); for insert, the network to insert after (0 = at the start)") },
+                    { "text", Prop("string", "SD text of the network for replace / insert") },
+                    { "title", Prop("string", "Network title (sets or replaces it)") },
+                    { "language", Prop("string", "Network language, e.g. LAD or FBD (default: as the network replaced / its neighbour)") }
+                }, "block"),
             Def("tia_change_cpu_type","Change a PLC's CPU article number or firmware version (device replacement), e.g. 'OrderNumber:6ES7 511-1AL03-0AB0/V3.0'. Note: firmware V3.1+ requires a password for confidential PLC configuration data and trusted (TLS) communication; lower firmware removes those protections, so confirm with the user and only do it for test/simulation projects.",
                 new Dictionary<string, object>
                 {
@@ -749,7 +760,8 @@ static class Tools
                 string backupNote = null;
                 bool readOnly = ReadOnlyTools.Contains(name) || name.StartsWith("sim_") ||
                                 ((name == "tia_project_attribute" || name == "tia_cpu_attribute") && !a.ContainsKey("value")) ||
-                                (name == "tia_plc_security" && (Str(a, "action") ?? "get") == "get");
+                                (name == "tia_plc_security" && (Str(a, "action") ?? "get") == "get") ||
+                                Audit.IsReadCall(name, a);
                 bool readCall = Audit.IsReadCall(name, a);
                 if (!readCall && Bool(a, "dry_run", false))
                 {
@@ -883,6 +895,7 @@ static class Tools
             case "tia_project_attribute": return Tia.ProjectAttribute(Str(a, "filter"), Str(a, "name"), Str(a, "value"));
             case "tia_cpu_attribute":return Tia.CpuAttribute(Str(a, "plc"), Str(a, "name"), Str(a, "value"));
             case "tia_plc_security": return Tia.PlcSecurity(Str(a, "plc"), Str(a, "action"), Str(a, "level"), Bool(a, "confirm", false));
+            case "tia_network": return Tia.Network(Str(a, "plc"), Req(a, "block"), Str(a, "action"), Int(a, "index"), Str(a, "text"), Str(a, "title"), Str(a, "language"));
             case "tia_change_cpu_type":return Tia.ChangeCpuType(Str(a, "plc"), Req(a, "type_identifier"));
             case "tia_compile":return Bool(a, "hardware", false) ? Tia.CompileHardware(Str(a, "plc")) : Tia.Compile(Str(a, "plc"));
             case "tia_list_tags": return Tia.ListTags(Str(a, "plc"), Str(a, "table"));
