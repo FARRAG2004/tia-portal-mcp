@@ -79,8 +79,13 @@ static partial class Tia
         if (pc == null) throw new Exception("PLCSIM virtual adapter not found: going online is limited to PLCSIM.");
         var target = pc.TargetInterfaces.First();
         op.Configuration.ApplyConfiguration(target);
-        var st = op.GoOnline();
-        return pair.Key.Name + " online via " + pc.Name + ": " + st + " (state " + op.State + "). The online/offline comparison icons now show in TIA's project tree.";
+        _downloadLog = new System.Collections.Generic.List<string>();
+        op.Configuration.OnlineLegitimation += TrustPlcsimCertificate;
+        Siemens.Engineering.Online.OnlineState st;
+        try { st = op.GoOnline(); }
+        finally { op.Configuration.OnlineLegitimation -= TrustPlcsimCertificate; }
+        string trusted = _downloadLog.Count > 0 ? " " + string.Join("; ", _downloadLog) + "." : "";
+        return pair.Key.Name + " online via " + pc.Name + ": " + st + " (state " + op.State + ")." + trusted + " The online/offline comparison icons now show in TIA's project tree.";
     }
 
     // Project setting "Support simulation during block compilation" (needed for PLCSIM downloads of protected/know-how blocks).

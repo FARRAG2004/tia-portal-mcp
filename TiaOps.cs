@@ -972,6 +972,21 @@ static partial class Tia
         }
     }
 
+    // PLCSIM only: TIA asks whether to trust the simulated PLC's TLS certificate (a new instance has a new one).
+    // Called from Download / GoOnline after the target was checked to be the PLCSIM adapter.
+    static void TrustPlcsimCertificate(Siemens.Engineering.Online.Configurations.OnlineConfiguration c)
+    {
+        var tls = c as Siemens.Engineering.Online.Configurations.TlsVerificationConfiguration;
+        if (tls != null)
+        {
+            string info = "";
+            try { info = Convert.ToString(tls.VerificationInfo); } catch { }
+            tls.CurrentSelection = Siemens.Engineering.Online.Configurations.TlsVerificationConfigurationSelection.Trusted;
+            if (_downloadLog != null) _downloadLog.Add("TLS certificate of " + tls.PlcName + " -> Trusted (PLCSIM)" + (info.Length > 0 ? " [" + info.Replace('\r', ' ').Replace('\n', ' ') + "]" : ""));
+        }
+        else if (_downloadLog != null) _downloadLog.Add(c.GetType().Name + " (online legitimation, no automatic answer)");
+    }
+
     public static string Download(string plcName, string pcInterfaceName, bool hardware, bool software)
     {
         if (pcInterfaceName.IndexOf("PLCSIM", StringComparison.OrdinalIgnoreCase) < 0)
@@ -1034,6 +1049,7 @@ static partial class Tia
         };
         portal.Confirmation += onConfirm;
         portal.Notification += onNotify;
+        dp.Configuration.OnlineLegitimation += TrustPlcsimCertificate;
         try
         {
             r = dp.Download(target, address, AnswerDownloadDialog, AnswerDownloadDialog, opts);
@@ -1048,6 +1064,7 @@ static partial class Tia
         {
             portal.Confirmation -= onConfirm;
             portal.Notification -= onNotify;
+            dp.Configuration.OnlineLegitimation -= TrustPlcsimCertificate;
         }
 
         var sb = new StringBuilder();
