@@ -51,6 +51,7 @@ static class Audit
             case "tia_udt":
             case "tia_watch_table": return action == null || action == "list" || action == "export";
             case "hmi_logging": return action == null || action == "list";
+            case "hmi_text_list": return action == null || action == "list" || action == "export";
             case "tia_sd": return action == null || action == "export";
             case "tia_network": return action == null || action == "list" || action == "read";
         }

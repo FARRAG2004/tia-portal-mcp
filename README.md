@@ -8,7 +8,7 @@ download to a virtual PLC and test the result, all from a chat.
 > سيرفر MCP بيخلّي الذكاء الاصطناعي يتحكم في TIA Portal V21 و PLCSIM Advanced: يعمل المشروع، الـ Hardware، برامج SCL و LAD،
 > شاشات WinCC Unified و Comfort، ويجرب كل ده على PLC افتراضي.
 
-## What it can do (81 tools)
+## What it can do (82 tools)
 
 | Area | Tools |
 |---|---|
@@ -22,7 +22,7 @@ download to a virtual PLC and test the result, all from a chat.
 | Analysis | **cross-references** (`tia_xref`: where a block / tag / UDT is used, per network, read/write; unused objects), PLC data types (`tia_udt`: list / export / import / delete) |
 | PLCSIM Advanced | create / run / stop virtual PLCs, read & write tags (bulk), simulation speed (`sim_scale_factor`), download (PLCSIM only), go online / offline |
 | Automated testing | `sim_test`: scripted steps (write inputs, wait, expect values with `>`/`<`/`==`...) on the running PLCSIM, markdown **PASS/FAIL report** saved to a file |
-| WinCC Unified | screens, ~20 item types, tag binding, colour / visibility / enable dynamics, buttons, navigation, **alarms**, **trends**, **data logs** + logged tags, acquisition cycles, tag limits (`hmi_logging`) |
+| WinCC Unified | screens, ~20 item types, tag binding, colour / visibility / enable dynamics, buttons, navigation, **alarms**, **trends**, **data logs** + logged tags, acquisition cycles, tag limits (`hmi_logging`), **text lists** (`hmi_text_list`) for symbolic I/O fields |
 | WinCC Comfort | tags, whole-screen generator (button, text, I/O field, circle, bar, rectangle, line, navigation, visibility, enable), **panels with a preset start screen** (template) |
 | Libraries | list, master copies, use library items in the PLC, global libraries |
 
@@ -34,6 +34,8 @@ the verified SimaticML formats and the many pitfalls ("gotchas") found along the
 Every tool that changes something accepts `dry_run=true` (check and preview, change nothing), and every change is written to an audit log (`audit\audit-yyyy-MM.jsonl`), readable with `tia_audit_log`.
 
 `tia_network` lists, reads, replaces, inserts or deletes a single network of a LAD/FBD block (SIMATIC SD text) and keeps the rest of the block as it is.
+
+`hmi_text_list` creates, lists, exports, imports and deletes WinCC Unified text lists (`0=Stopped; 1=Running; 2..9=Fault`); bind one to a symbolic I/O field with `hmi_add_item type=symbolic_iofield` and the property `ResourceList`.
 
 ## Safety
 
@@ -119,7 +121,7 @@ Downloads to real PLCs and panels are refused on purpose; this server only downl
 | `LibOps.cs` | Libraries |
 | `SimOps.cs`, `SimHost.cs` | PLCSIM Advanced host |
 | `XrefOps.cs`, `WatchOps.cs`, `SdOps.cs`, `NetworkOps.cs`, `ReportOps.cs` | Cross-references, watch tables, SIMATIC SD, single networks, project report |
-| `HmiLogOps.cs` | WinCC Unified data logs |
+| `HmiLogOps.cs`, `HmiTextListOps.cs` | WinCC Unified data logs, text lists |
 | `SecurityOps.cs` | PLC protection settings |
 | `AuditOps.cs` | Audit log and dry run |
 | `build.ps1`, `allow-openness.ps1` | Build, and TIA's Openness allow list |

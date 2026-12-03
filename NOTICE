@@ -15,7 +15,8 @@ dodup/TIA-MCP-Server - https://github.com/dodup/TIA-MCP-Server
 Copyright (c) 2026 TIA Openness MCP Contributors
 Used for: PLCSIM Advanced scale factor and the automated sequence test idea
 (sim_scale_factor, sim_test) in SimOps.cs; WinCC Unified data logs, logging tags,
-acquisition cycles and tag limits (hmi_logging) in HmiLogOps.cs.
+acquisition cycles and tag limits (hmi_logging) in HmiLogOps.cs; the YAML layout
+of WinCC Unified text lists (hmi_text_list) in HmiTextListOps.cs.
 
 --------------------------------------------------------------------------------
 Both are distributed under the MIT License:

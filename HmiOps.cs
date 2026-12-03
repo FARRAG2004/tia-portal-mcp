@@ -305,6 +305,7 @@ static partial class Hmi
         HmiEntry h = Find(hmiName);
         HmiSoftware hmi = RequireUnified(h);
         HmiScreen screen = FindScreen(hmi, screenName);
+        if (properties != null) foreach (var kv in properties) CheckResourceList(hmi, kv.Key, kv.Value);   // before the item exists
 
         string className;
         if (!ItemTypes.TryGetValue(type, out className)) className = type.StartsWith("Hmi") ? type : "Hmi" + type;
@@ -486,6 +487,16 @@ static partial class Hmi
     }
 
     // Supports dotted paths into sub-parts, e.g. "StraightScale.EndValue" or "Font.Size".
+    // TIA accepts any name for ResourceList (symbolic I/O field text list) without complaint -> check it here.
+    static void CheckResourceList(HmiSoftware hmi, string path, object value)
+    {
+        if (!string.Equals(path, "ResourceList", StringComparison.OrdinalIgnoreCase)) return;
+        string n = Convert.ToString(value);
+        if (string.IsNullOrEmpty(n) || hmi.HmiTextLists.Find(n) != null || hmi.HmiGraphicLists.Find(n) != null) return;
+        throw new Exception("No text or graphic list named '" + n + "'. Text lists: " +
+                            string.Join(", ", hmi.HmiTextLists.Select(x => x.Name)) + " (create one with hmi_text_list).");
+    }
+
     static void SetPath(object o, string path, object value)
     {
         string[] parts = path.Split('.');
@@ -528,7 +539,7 @@ static partial class Hmi
         var done = new List<string>();
         if (min.HasValue || max.HasValue) { SetRange(item, min, max); done.Add("range " + min + ".." + max); }
         if (properties != null)
-            foreach (var kv in properties) { SetPath(item, kv.Key, kv.Value); done.Add(kv.Key + "=" + kv.Value); }
+            foreach (var kv in properties) { CheckResourceList(hmi, kv.Key, kv.Value); SetPath(item, kv.Key, kv.Value); done.Add(kv.Key + "=" + kv.Value); }
         if (scripts != null && scripts.Count > 0)
         {
             DynamizationBaseComposition dyns = Prop(item, "Dynamizations") as DynamizationBaseComposition;

@@ -12,7 +12,7 @@ Set-Location $PSScriptRoot
     "/r:$api\Siemens.Engineering.WinCC.dll" `
     "/r:$api\Siemens.Engineering.WinCC.Extension.dll" `
     /r:System.Web.Extensions.dll /r:System.Drawing.dll /r:System.Xml.Linq.dll `
-    TiaMcp.cs TiaOps.cs HmiOps.cs LibOps.cs LadOps.cs ProjectOps.cs ComfortTemplate.cs XrefOps.cs WatchOps.cs SdOps.cs HmiLogOps.cs ReportOps.cs SecurityOps.cs AuditOps.cs NetworkOps.cs
+    TiaMcp.cs TiaOps.cs HmiOps.cs LibOps.cs LadOps.cs ProjectOps.cs ComfortTemplate.cs XrefOps.cs WatchOps.cs SdOps.cs HmiLogOps.cs ReportOps.cs SecurityOps.cs AuditOps.cs NetworkOps.cs HmiTextListOps.cs
 if (-not $?) { exit 1 }
 # A rebuilt exe has a new hash: register it in TIA's Openness allow list (one UAC prompt)
 # so TIA doesn't ask "allow access?" every time the server starts.

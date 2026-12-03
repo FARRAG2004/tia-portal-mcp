@@ -684,6 +684,20 @@ static class Tools
                     { "min", Prop("number", "limits: minimum") },
                     { "max", Prop("number", "limits: maximum") }
                 }),
+            Def("hmi_text_list", "WinCC Unified text lists (value -> text, e.g. for a symbolic I/O field): list (readable), export (raw YAML; system=true for TIA's system text lists), " +
+                "import (raw YAML from export), create (from entries), delete. Openness has no direct create, so the tool writes the YAML and imports it.",
+                new Dictionary<string, object>
+                {
+                    { "hmi", Prop("string", "HMI device name (optional if only one)") },
+                    { "action", Prop("string", "list (default) | export | import | create | delete") },
+                    { "name", Prop("string", "Text list name (list: only this one)") },
+                    { "entries", Prop("string", "create: 'value=text' separated by ';', e.g. '0=Stopped; 1=Running; 2..9=Fault'. TIA V21 imports single values only, so a range " +
+                        "'from..to' becomes one entry per value (max 1000); no default entry. Several languages: 'text_lang1|text_lang2' in the HMI's language order") },
+                    { "replace", Prop("boolean", "create: overwrite a list with the same name (default false)") },
+                    { "yml", Prop("string", "import: content of the .hmi.yml file") },
+                    { "library_yml", Prop("string", "import: content of the .TextLibrary.hmi.yml file") },
+                    { "system", Prop("boolean", "export: system text lists instead of the project's own") }
+                }),
             Def("sim_scale_factor", "Read or set the simulation speed of a PLCSIM Advanced instance (1 = real time, 5 = timers run 5x faster, 0.5 = half speed).",
                 new Dictionary<string, object>
                 {
@@ -886,6 +900,8 @@ static class Tools
             case "tia_block_attribute": return Tia.BlockAttribute(Str(a, "plc"), Req(a, "block"), Str(a, "name"), Str(a, "value"));
             case "tia_sd": return Tia.Sd(Str(a, "plc"), Str(a, "action"), Req(a, "name"), Str(a, "kind"), Str(a, "dcl"), Str(a, "res"));
             case "hmi_logging": return Hmi.Logging(Str(a, "hmi"), Str(a, "action"), Str(a, "log"), Str(a, "tags"), Str(a, "mode"), Str(a, "cycle"), Str(a, "min"), Str(a, "max"));
+            case "hmi_text_list": return Hmi.TextList(Str(a, "hmi"), Str(a, "action"), Str(a, "name"), Str(a, "entries"),
+                Str(a, "yml"), Str(a, "library_yml"), Bool(a, "system", false), Bool(a, "replace", false));
             case "tia_udt": return Tia.Udt(Str(a, "plc"), Str(a, "action"), Str(a, "name"), Str(a, "source"), Str(a, "group"));
             case "sim_scale_factor": return SimClient.Call("scale", a);
             case "sim_test": return SimClient.Call("test", a);
