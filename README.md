@@ -8,7 +8,7 @@ download to a virtual PLC and test the result, all from a chat.
 > سيرفر MCP بيخلّي الذكاء الاصطناعي يتحكم في TIA Portal V21 و PLCSIM Advanced: يعمل المشروع، الـ Hardware، برامج SCL و LAD،
 > شاشات WinCC Unified و Comfort، ويجرب كل ده على PLC افتراضي.
 
-## What it can do (78 tools)
+## What it can do (79 tools)
 
 | Area | Tools |
 |---|---|
@@ -28,6 +28,8 @@ download to a virtual PLC and test the result, all from a chat.
 
 Everything here was tested on a real TIA V21 installation; see [TIA_NOTES.md](TIA_NOTES.md) for the details,
 the verified SimaticML formats and the many pitfalls ("gotchas") found along the way.
+
+`tia_plc_security` reads a PLC's protection settings and, on explicit confirmation, removes confidential-data protection or sets the access level (test / PLCSIM projects only).
 
 ## Safety
 

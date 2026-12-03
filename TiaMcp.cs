@@ -291,6 +291,14 @@ static class Tools
                     { "name", Prop("string", "Attribute name, e.g. PlcAccessControlConfiguration") },
                     { "value", Prop("string", "New value") }
                 }),
+            Def("tia_plc_security", "Read or change a PLC's protection settings. action get (default) lists confidential-configuration-data protection, access level and access control. unprotect_config_data removes 'Protect confidential PLC configuration data'; unprotect_download_data disables the additional protection of downloadable configuration data; set_access_level sets the access level. Changes need confirm=true: ask the user first, test / PLCSIM projects only. Access control itself is set with tia_cpu_attribute PlcAccessControlConfiguration.",
+                new Dictionary<string, object>
+                {
+                    { "plc", Prop("string", PlcHelp) },
+                    { "action", Prop("string", "get | unprotect_config_data | unprotect_download_data | set_access_level") },
+                    { "level", Prop("string", "For set_access_level, e.g. FullAccess") },
+                    { "confirm", Prop("boolean", "Must be true for any change, after the user agreed") }
+                }),
             Def("tia_change_cpu_type","Change a PLC's CPU article number or firmware version (device replacement), e.g. 'OrderNumber:6ES7 511-1AL03-0AB0/V3.0'. Note: firmware V3.1+ requires a password for confidential PLC configuration data and trusted (TLS) communication; lower firmware removes those protections, so confirm with the user and only do it for test/simulation projects.",
                 new Dictionary<string, object>
                 {
@@ -720,7 +728,8 @@ static class Tools
             {
                 string backupNote = null;
                 bool readOnly = ReadOnlyTools.Contains(name) || name.StartsWith("sim_") ||
-                                ((name == "tia_project_attribute" || name == "tia_cpu_attribute") && !a.ContainsKey("value"));
+                                ((name == "tia_project_attribute" || name == "tia_cpu_attribute") && !a.ContainsKey("value")) ||
+                                (name == "tia_plc_security" && (Str(a, "action") ?? "get") == "get");
                 if (!readOnly) backupNote = Tia.AutoBackupOnce();
                 string text = Dispatch(name, a);
                 return Result(backupNote != null ? backupNote + "\n" + text : text, false);
@@ -842,6 +851,7 @@ static class Tools
             case "tia_import_block_xml": return Tia.ImportBlockXml(Str(a, "plc"), Req(a, "xml"));
             case "tia_project_attribute": return Tia.ProjectAttribute(Str(a, "filter"), Str(a, "name"), Str(a, "value"));
             case "tia_cpu_attribute":return Tia.CpuAttribute(Str(a, "plc"), Str(a, "name"), Str(a, "value"));
+            case "tia_plc_security": return Tia.PlcSecurity(Str(a, "plc"), Str(a, "action"), Str(a, "level"), Bool(a, "confirm", false));
             case "tia_change_cpu_type":return Tia.ChangeCpuType(Str(a, "plc"), Req(a, "type_identifier"));
             case "tia_compile":return Bool(a, "hardware", false) ? Tia.CompileHardware(Str(a, "plc")) : Tia.Compile(Str(a, "plc"));
             case "tia_list_tags": return Tia.ListTags(Str(a, "plc"), Str(a, "table"));
