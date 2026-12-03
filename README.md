@@ -73,6 +73,41 @@ Claude Code (`.mcp.json` in your project folder):
 
 Then open TIA Portal (or let the assistant call `tia_start`) and start with `tia_status`.
 
+## Setting up on a new PC
+
+> بالعربي باختصار: لازم TIA Portal V21 بالظبط، وتكون عضو في جروب Siemens TIA Openness، وPLCSIM Advanced V8.0 لو هتعمل سيميوليشن.
+> اعمل build بـ `build.ps1` (هتظهر نافذة UAC مرة واحدة)، وسجّل `TiaMcp.exe` في برنامج الـ MCP، وابدأ بـ `tia_status`.
+
+1. **Check the versions.** The server is built against **TIA Portal V21** Openness and **PLCSIM Advanced V8.0** and
+   looks for them in their default folders:
+   - `C:\Program Files\Siemens\Automation\Portal V21\PublicAPI\V21\net48`
+   - `C:\Program Files (x86)\Common Files\Siemens\PLCSIMADV\API\8.0`
+
+   Other TIA versions (V19, V20) need the paths in `build.ps1`, `TiaMcp.cs`, `ProjectOps.cs` and `SimHost.cs` changed
+   and a rebuild, and the SIMATIC SD tools (`tia_sd`, `tia_network`) need V21. If those folders are elsewhere on your PC,
+   change the same paths.
+2. **Openness access.** Add your Windows user to the group **Siemens TIA Openness** (Computer Management > Local Users
+   and Groups > Groups), then sign out and in again.
+3. **Get and build.** Clone the repository (the `.exe` files are not in it) and run `.\build.ps1` in PowerShell. It
+   compiles both exes and asks once for administrator rights (UAC) to put `TiaMcp.exe` on TIA's Openness allow list.
+   Without PLCSIM Advanced, the `SimHost.exe` step fails; the TIA tools still work and only the `sim_` tools are
+   unavailable. After every rebuild the allow list must be updated again (`build.ps1` does it; otherwise answer
+   "Yes to all" when TIA asks).
+4. **Register** `TiaMcp.exe` with your MCP client (see above) using its full path on your PC, and restart the client.
+5. **Try it.** Open TIA Portal and ask for `tia_status`. Without an MCP client you can call a tool from PowerShell:
+   `.\mcp-call.ps1 -Tool tia_status`.
+6. **For PLCSIM downloads:** give the PC's *Siemens PLCSIM Virtual Ethernet Adapter* a static IP in the same subnet as
+   your PLC (Windows network settings, administrator). In a new project the assistant can prepare the PLC for PLCSIM
+   itself (`tia_plc_security`, `tia_cpu_attribute PlcAccessControlConfiguration`, `tia_simulation_support`), and the
+   PLCSIM certificate is trusted automatically on download.
+7. **For HMI simulation with PLCSIM** (optional): in *Set PG/PC Interface* (`C:\Windows\SysWOW64\s7epatdx.cpl`) point
+   the access point **S7ONLINE** to *Siemens PLCSIM Virtual Ethernet Adapter.TCPIP.1*. Set it back before you work
+   with a real PLC.
+8. **Comfort panels** (optional): the start-screen template behind `hmi_comfort_create` is stored in a library on each
+   PC, so run `hmi_comfort_make_template` once on the new PC.
+
+Downloads to real PLCs and panels are refused on purpose; this server only downloads to PLCSIM.
+
 ## Files
 
 | File | Purpose |
@@ -83,6 +118,11 @@ Then open TIA Portal (or let the assistant call `tia_start`) and start with `tia
 | `HmiOps.cs`, `ComfortTemplate.cs` | WinCC Unified and Comfort |
 | `LibOps.cs` | Libraries |
 | `SimOps.cs`, `SimHost.cs` | PLCSIM Advanced host |
+| `XrefOps.cs`, `WatchOps.cs`, `SdOps.cs`, `NetworkOps.cs`, `ReportOps.cs` | Cross-references, watch tables, SIMATIC SD, single networks, project report |
+| `HmiLogOps.cs` | WinCC Unified data logs |
+| `SecurityOps.cs` | PLC protection settings |
+| `AuditOps.cs` | Audit log and dry run |
+| `build.ps1`, `allow-openness.ps1` | Build, and TIA's Openness allow list |
 | `mcp-call.ps1` | Call one tool from PowerShell without an MCP client |
 | `probes/` | Experiments and verified SimaticML samples |
 

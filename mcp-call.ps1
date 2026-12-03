@@ -1,6 +1,6 @@
 param([string]$Tool, [string]$ArgsJson = "{}", [string]$OutFile)
 # Calls one tia-portal MCP tool by piping JSON-RPC into a fresh TiaMcp.exe.
-$exe = "D:\Cloude ai\TiaOpennessTest\TiaMcp.exe"
+$exe = Join-Path $PSScriptRoot "TiaMcp.exe"
 $init = '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"harness","version":"1"}}}'
 $note = '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 $call = '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"' + $Tool + '","arguments":' + $ArgsJson + '}}'
